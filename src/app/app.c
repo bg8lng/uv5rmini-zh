@@ -1577,7 +1577,7 @@ static const char *menu_value(int i, char *b)
 			return s_xf_ok ? "PICK" : "NO FLASH";
 		p = put_num(b, (unsigned)n + 1u);
 		if (s_menu_edit)
-			copy_text(p, CHANNEL_Load((uint16_t)n, &c) ? " USED" : " NEW", 6);
+			copy_text(p, CHANNEL_Load((uint16_t)n, &c) ? " 已用" : " 新", 10);
 		else
 			*p = 0;
 		return b;
@@ -1588,7 +1588,7 @@ static const char *menu_value(int i, char *b)
 			return "-";
 		p = put_num(b, (unsigned)s_ch + 1u);
 		if (s_menu_edit)
-			copy_text(p, " SURE?", 7);
+			copy_text(p, " 确定?", 10);
 		else
 			*p = 0;
 		return b;
@@ -1642,9 +1642,12 @@ static const char *menu_value(int i, char *b)
 	case M_BATRST: {                     /* the voltage that reads 100 % now: "FULL 8.2V" */
 		uint8_t t = (uint8_t)((uint32_t)BATTERY_Full() * 435u / 1000u);
 
-		copy_text(b, "FULL 0.0V", 10);
-		b[5] = (char)('0' + t / 10u);
-		b[7] = (char)('0' + t % 10u);
+		copy_text(b, "满电 ", 14);
+		b[7] = (char)('0' + t / 10u);
+		b[8] = '.';
+		b[9] = (char)('0' + t % 10u);
+		b[10] = 'V';
+		b[11] = 0;
 		return b;
 	}
 	default:        return "";
@@ -1968,7 +1971,7 @@ static void draw_menu(void)
 			m.right[r] = i < SEC_TOP ? rng[i] : 0;
 		}
 		if (m.sel < SEC_TOP) {             /* "14 ITEMS" */
-			copy_text(put_num(b, (unsigned)sec_len(m.sel)), " ITEMS", 7);
+			copy_text(put_num(b, (unsigned)sec_len(m.sel)), " 项", 7);
 			m.value = b;
 		} else
 			m.value = VERSION_Show();
@@ -2741,31 +2744,31 @@ static void draw_about(void)
 {
 	ST7735S_FillRect(0, 0, 128, 128, COLOR_BG);
 	UI_TitleBar("ABOUT", 0);
-	UI_PrintString(FW_NAME, 22, 20, COLOR_ACCENT, COLOR_BG, 1);
-	UI_PrintString("VERSION", 4, 38, COLOR_DIM, COLOR_BG, 1);
-	UI_PrintString(VERSION_Show(), 58, 38, COLOR_TEXT, COLOR_BG, 1);
-	UI_PrintString("BUILD", 4, 52, COLOR_DIM, COLOR_BG, 1);
-	UI_PrintString(VERSION_Build(), 58, 52, COLOR_TEXT, COLOR_BG, 1);
-	UI_PrintString("RADIO", 4, 66, COLOR_DIM, COLOR_BG, 1);
-	UI_PrintString(VERSION_Radio(), 4, 78, COLOR_TEXT, COLOR_BG, 1);
+	UI_PrintStringT(FW_NAME, 22, 20, COLOR_ACCENT, COLOR_BG, 1);
+	UI_PrintStringT("VERSION", 4, 38, COLOR_DIM, COLOR_BG, 1);
+	UI_PrintStringT(VERSION_Show(), 58, 38, COLOR_TEXT, COLOR_BG, 1);
+	UI_PrintStringT("BUILD", 4, 52, COLOR_DIM, COLOR_BG, 1);
+	UI_PrintStringT(VERSION_Build(), 58, 52, COLOR_TEXT, COLOR_BG, 1);
+	UI_PrintStringT("RADIO", 4, 66, COLOR_DIM, COLOR_BG, 1);
+	UI_PrintStringT(VERSION_Radio(), 4, 78, COLOR_TEXT, COLOR_BG, 1);
 #if DEBUGGING
-	UI_PrintString("DEBUG", 4, 94, COLOR_DIM, COLOR_BG, 1);
-	UI_PrintString(gDebug ? "ON " : "OFF", 58, 94, gDebug ? COLOR_WARN : COLOR_TEXT, COLOR_BG, 1);
-	UI_PrintString("RESCUE", 4, 105, COLOR_DIM, COLOR_BG, 1);
-	UI_PrintString("*", 58, 105, COLOR_TEXT, COLOR_BG, 1);
+	UI_PrintStringT("DEBUG", 4, 94, COLOR_DIM, COLOR_BG, 1);
+	UI_PrintStringT(gDebug ? "ON " : "OFF", 58, 94, gDebug ? COLOR_WARN : COLOR_TEXT, COLOR_BG, 1);
+	UI_PrintStringT("RESCUE", 4, 105, COLOR_DIM, COLOR_BG, 1);
+	UI_PrintStringT("*", 58, 105, COLOR_TEXT, COLOR_BG, 1);
 	if (MODULES_Find(MOD_SYSINFO)) {
-		UI_PrintString("INFO", 76, 105, COLOR_DIM, COLOR_BG, 1);
-		UI_PrintString("1", 106, 105, COLOR_TEXT, COLOR_BG, 1);
+		UI_PrintStringT("INFO", 76, 105, COLOR_DIM, COLOR_BG, 1);
+		UI_PrintStringT("1", 106, 105, COLOR_TEXT, COLOR_BG, 1);
 	}
-	UI_PrintString("MENU:DEBUG  ELSE:BACK", 0, 118, COLOR_DIM, COLOR_BG, 1);
+	UI_PrintStringT("MENU:DEBUG  ELSE:BACK", 0, 118, COLOR_DIM, COLOR_BG, 1);
 #else
-	UI_PrintString("RESCUE", 4, 94, COLOR_DIM, COLOR_BG, 1);   /* every build since 1.0.0 (Sean) */
-	UI_PrintString("*", 76, 94, COLOR_TEXT, COLOR_BG, 1);
+	UI_PrintStringT("RESCUE", 4, 94, COLOR_DIM, COLOR_BG, 1);   /* every build since 1.0.0 (Sean) */
+	UI_PrintStringT("*", 76, 94, COLOR_TEXT, COLOR_BG, 1);
 	if (MODULES_Find(MOD_SYSINFO)) {
-		UI_PrintString("SYSTEM INFO", 4, 105, COLOR_DIM, COLOR_BG, 1);
-		UI_PrintString("1", 76, 105, COLOR_TEXT, COLOR_BG, 1);
+		UI_PrintStringT("SYSTEM INFO", 4, 105, COLOR_DIM, COLOR_BG, 1);
+		UI_PrintStringT("1", 76, 105, COLOR_TEXT, COLOR_BG, 1);
 	}
-	UI_PrintString("ANY KEY: BACK", 0, 118, COLOR_DIM, COLOR_BG, 1);
+	UI_PrintStringT("ANY KEY: BACK", 0, 118, COLOR_DIM, COLOR_BG, 1);
 #endif
 }
 
@@ -6152,8 +6155,8 @@ void APP_Tick(void)
 				if (full) {
 					ST7735S_FillRect(0, 0, LCD_WIDTH, LCD_HEIGHT, COLOR_BG);
 					UI_TitleBar(s_app->name, "");
-					UI_PrintString("SET AS HOME?", 28, 48, COLOR_TEXT, COLOR_BG, 1);
-					UI_PrintString("MENU YES   EXIT NO", 10, 80, COLOR_DIM, COLOR_BG, 1);
+					UI_PrintStringT("SET AS HOME?", 28, 48, COLOR_TEXT, COLOR_BG, 1);
+					UI_PrintStringT("MENU YES   EXIT NO", 10, 80, COLOR_DIM, COLOR_BG, 1);
 				}
 			} else
 				app_result(s_app ? s_app->tick(full) : APPS_EXIT);

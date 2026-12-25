@@ -6,6 +6,7 @@
 #include "ui/font.h"
 #if !CORE_BUILD
 #include "ui/userfont.h"          /* the system font: the core image has the built-in one only */
+#include "ui/lang.h"              /* menu translation table and the CJK bitmap font */
 #endif
 #include "app/monitor.h"
 
@@ -53,13 +54,158 @@ static void draw_char(char c, uint8_t x, uint8_t y, uint16_t fg, uint16_t bg, ui
 	ST7735S_End();
 }
 
+#if !CORE_BUILD
+/* UTF-8: one ASCII byte, or two to four bytes of one code point. The menu strings are UTF-8. */
+static uint32_t utf8_next(const char **ps)
+{
+	const uint8_t *s = (const uint8_t *)*ps;
+	uint32_t cp;
+
+	if (s[0] < 0x80) {
+		*ps += 1;
+		return s[0];
+	}
+	if ((s[0] & 0xE0u) == 0xC0u && (s[1] & 0xC0u) == 0x80u) {
+		cp = ((uint32_t)(s[0] & 0x1Fu) << 6) | (s[1] & 0x3Fu);
+		*ps += 2;
+		return cp;
+	}
+	if ((s[0] & 0xF0u) == 0xE0u && (s[1] & 0xC0u) == 0x80u && (s[2] & 0xC0u) == 0x80u) {
+		cp = ((uint32_t)(s[0] & 0x0Fu) << 12) | ((uint32_t)(s[1] & 0x3Fu) << 6) | (s[2] & 0x3Fu);
+		*ps += 3;
+		return cp;
+	}
+	if ((s[0] & 0xF8u) == 0xF0u && (s[1] & 0xC0u) == 0x80u
+	    && (s[2] & 0xC0u) == 0x80u && (s[3] & 0xC0u) == 0x80u) {
+		cp = ((uint32_t)(s[0] & 0x07u) << 18) | ((uint32_t)(s[1] & 0x3Fu) << 12)
+		     | ((uint32_t)(s[2] & 0x3Fu) << 6) | (s[3] & 0x3Fu);
+		*ps += 4;
+		return cp;
+	}
+	*ps += 1;
+	return 0xFFFDu;
+}
+
+/* 11 x 11 CJK glyph, drawn two pixels above the 6 x 8 ASCII cell so that an 11-pixel character fits the menu's
+ * 11-pixel row (and the 11-pixel title bar) without moving any existing layout. One blank column follows each
+ * glyph: the advance is 12 pixels. */
+static void draw_cjk(uint32_t cp, uint8_t x, uint8_t y, uint16_t fg, uint16_t bg, uint8_t scale)
+{
+	const uint8_t *g = LANG_CjkGlyph(cp);
+	int yy = (int)y - 2 * (int)scale;
+
+	if (yy < 0)
+		yy = 0;
+	if (!g)
+		return;
+	if ((unsigned)x + (unsigned)LANG_CJK_W * scale > LCD_WIDTH
+	    || (unsigned)yy + (unsigned)LANG_CJK_H * scale > LCD_HEIGHT)
+		return;
+	ST7735S_SetWindow(x, (uint8_t)yy, LANG_CJK_W * scale, LANG_CJK_H * scale);
+	for (uint8_t row = 0; row < LANG_CJK_H * scale; row++) {
+		for (uint8_t col = 0; col < LANG_CJK_W * scale; col++) {
+			uint8_t gc = col / scale, gr = row / scale;
+			int on = (g[gc * 2u + (gr >> 3)] >> (gr & 7u)) & 1;
+			ST7735S_PushPixel(on ? fg : bg);
+		}
+	}
+	ST7735S_End();
+}
+#endif
+
 uint8_t UI_PrintString(const char *str, uint8_t x, uint8_t y, uint16_t fg, uint16_t bg, uint8_t scale)
 {
-	while (*str && x + 6 * scale <= LCD_WIDTH) {
+	while (*str) {
+#if !CORE_BUILD
+		const char *p = str;
+		uint32_t cp = utf8_next(&p);
+
+		if (cp >= 0x80u) {
+			if (LANG_CjkGlyph(cp)) {
+				if ((unsigned)x + (unsigned)LANG_CJK_W * scale > LCD_WIDTH)
+					break;
+				draw_cjk(cp, x, y, fg, bg, scale);
+				x += (uint8_t)(LANG_CJK_ADV * scale);
+				str = p;
+				continue;
+			}
+			if ((unsigned)x + 6u * scale > LCD_WIDTH)
+				break;
+			draw_char('?', x, y, fg, bg, scale);
+			x += (uint8_t)(6u * scale);
+			str = p;
+			continue;
+		}
+		if ((unsigned)x + 6u * scale > LCD_WIDTH)
+			break;
+		draw_char((char)cp, x, y, fg, bg, scale);
+		x += (uint8_t)(6u * scale);
+		str = p;
+#else
+		if ((unsigned)x + 6u * scale > LCD_WIDTH)
+			break;
 		draw_char(*str++, x, y, fg, bg, scale);
-		x += 6 * scale;
+		x += (uint8_t)(6u * scale);
+#endif
 	}
 	return x;
+}
+
+uint8_t UI_PrintStringT(const char *str, uint8_t x, uint8_t y, uint16_t fg, uint16_t bg, uint8_t scale)
+{
+#if !CORE_BUILD
+	return UI_PrintString(LANG_Tr(str), x, y, fg, bg, scale);
+#else
+	return UI_PrintString(str, x, y, fg, bg, scale);
+#endif
+}
+
+uint16_t UI_TextWidth(const char *str, uint8_t scale)
+{
+	unsigned w = 0;
+
+	while (*str) {
+#if !CORE_BUILD
+		const char *p = str;
+		uint32_t cp = utf8_next(&p);
+
+		if (cp >= 0x80u && LANG_CjkGlyph(cp))
+			w += LANG_CJK_ADV * scale;
+		else
+			w += 6u * scale;
+		str = p;
+#else
+		w += 6u * scale;
+		str++;
+#endif
+	}
+	return (uint16_t)(w > 0xFFFFu ? 0xFFFFu : w);
+}
+
+uint16_t UI_TextWidthT(const char *str, uint8_t scale)
+{
+#if !CORE_BUILD
+	return UI_TextWidth(LANG_Tr(str), scale);
+#else
+	return UI_TextWidth(str, scale);
+#endif
+}
+
+bool UI_TextHasCjk(const char *str)
+{
+	while (*str) {
+#if !CORE_BUILD
+		const char *p = str;
+		uint32_t cp = utf8_next(&p);
+
+		if (cp >= 0x80u)
+			return true;
+		str = p;
+#else
+		str++;
+#endif
+	}
+	return false;
 }
 
 void UI_DrawIcon(const Icon_t *icon, uint8_t x, uint8_t y, uint16_t fg, uint16_t bg)

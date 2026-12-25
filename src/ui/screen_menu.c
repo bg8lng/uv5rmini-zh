@@ -2,6 +2,7 @@
 #include "ui/screen_menu.h"
 #include "driver/st7735s.h"
 #include "ui/helper.h"
+#include "ui/lang.h"
 #include "ui/theme.h"
 #include "ui/status.h"
 
@@ -54,12 +55,14 @@ uint8_t UI_MenuTop(uint8_t sel)
 
 void UI_MenuDraw(const UiMenu_t *m, bool full)
 {
-	const char *title = m->title ? m->title : "MENU", *value = m->value ? m->value : "", *note = m->note ? m->note : "";
+	const char *title = m->title ? m->title : "MENU";
+	const char *raw_value = m->value ? m->value : "", *raw_note = m->note ? m->note : "";
+	const char *value = LANG_Tr(raw_value), *note = LANG_Tr(raw_note);
 	uint8_t flags = (uint8_t)((m->warn ? F_WARN : 0u) | (m->edit ? F_EDIT : 0u) | (m->corner_warn ? F_CORNER_WARN : 0u));
 	/* The value line is one part of the panel: the value, and the note under it, so both are hashed together. On the
 	 * APPS page every row's value is the word OPEN and the note is that app's version, so the selection can move while
 	 * the value stays the same (2026-12-05). */
-	uint32_t vhash = hash_add(hash(value), note), chash = hash(m->corner);
+	uint32_t vhash = hash_add(hash(raw_value), raw_note), chash = hash(m->corner);
 	bool all, value_again, corner_again;
 	char n[4];
 
@@ -98,34 +101,42 @@ void UI_MenuDraw(const UiMenu_t *m, bool full)
 			if (m->num[r])
 				UI_PrintString(UI_FormatDec(n, m->num[r], 2), 3, y,
 				               sel ? COLOR_TEXT : m->hidden[r] ? COLOR_WARN : COLOR_DIM, bg, 1);
-			UI_PrintString(m->name[r] ? m->name[r] : "", m->num[r] ? 22 : 6, y, COLOR_TEXT, bg, 1);   /* no number: from the left */
-			if (m->right[r])
-				UI_PrintString(m->right[r], (uint8_t)(125 - 6 * text_len(m->right[r])), y,
+			UI_PrintString(LANG_Tr(m->name[r] ? m->name[r] : ""), m->num[r] ? 22 : 6, y, COLOR_TEXT, bg, 1);   /* no number: from the left */
+			if (m->right[r]) {
+				const char *right = LANG_Tr(m->right[r]);
+				uint16_t rw = UI_TextWidth(right, 1);
+				UI_PrintString(right, (uint8_t)(rw < 125u ? 125u - rw : 0u), y,
 				               sel ? COLOR_TEXT : COLOR_DIM, bg, 1);
+			}
 		}
 	}
 
 	/* The value of the selected row, large if it fits, and the note under it */
 	if (value_again) {
 		unsigned len = text_len(value);
+		bool cjk = UI_TextHasCjk(value);
+		uint16_t w;
+		uint8_t scale, x, y;
 		uint16_t fg = m->warn ? COLOR_TX : m->edit ? COLOR_RX : COLOR_WARN;
 		uint8_t up = *note ? 5 : 0;
 
 		ST7735S_FillRect(0, (uint8_t)MENU_VALUE_Y, 128, MENU_VALUE_H, COLOR_BG);   /* everything below the rule */
-		if (len <= 10) {
-			uint8_t x = (uint8_t)((128 - 12 * len) / 2);
-			UI_PrintString(value, x, (uint8_t)(107 - up), fg, COLOR_BG, 2);
-			if (m->cursor >= 0)
-				ST7735S_FillRect((uint8_t)(x + 12 * m->cursor), 123, 10, 2, COLOR_TEXT);
-		} else {
-			uint8_t x = (uint8_t)(len < 21 ? (128 - 6 * len) / 2 : 0);
-			UI_PrintString(value, x, (uint8_t)(110 - up), fg, COLOR_BG, 1);
-			if (m->cursor >= 0)
-				ST7735S_FillRect((uint8_t)(x + 6 * m->cursor), 119, 5, 1, COLOR_TEXT);
+		/* ASCII values keep the stock 2x font when they fit; a Chinese character is 12 pixels wide and 11
+		 * pixels tall, so a value with any CJK stays at scale 1 and is centred by its pixel width. */
+		scale = (!cjk && len <= 10) ? 2 : 1;
+		w = UI_TextWidth(value, scale);
+		x = (uint8_t)(w < 128u ? (128u - w) / 2u : 0u);
+		y = (uint8_t)((scale == 2 ? 107 : 110) - up);
+		UI_PrintString(value, x, y, fg, COLOR_BG, scale);
+		if (m->cursor >= 0) {
+			uint8_t cw = scale == 2 ? 12 : 6;
+			uint8_t ch = scale == 2 ? 10 : 5;
+			uint8_t cy = scale == 2 ? 123 : 119;
+			ST7735S_FillRect((uint8_t)(x + cw * m->cursor), cy, ch, scale, COLOR_TEXT);
 		}
 		if (up) {
-			len = text_len(note);
-			UI_PrintString(note, (uint8_t)(len < 21 ? (128 - 6 * len) / 2 : 0), 119, COLOR_DIM, COLOR_BG, 1);
+			uint16_t nw = UI_TextWidth(note, 1);
+			UI_PrintString(note, (uint8_t)(nw < 128u ? (128u - nw) / 2u : 0u), 119, COLOR_DIM, COLOR_BG, 1);
 		}
 	}
 

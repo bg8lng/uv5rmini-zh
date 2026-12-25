@@ -2,6 +2,7 @@
 #include "ui/status.h"
 #include "driver/st7735s.h"
 #include "ui/helper.h"
+#include "ui/lang.h"
 #include "ui/icons.h"
 #include "ui/theme.h"
 
@@ -114,8 +115,7 @@ static void draw_call(const UiStatus_t *v, bool full)
 
 void UI_TitleRight(const char *right, uint16_t color)
 {
-	unsigned n = text_len(right), room;
-	char b[16];
+	uint16_t w;
 
 	if (right != s_right)
 		keep(s_right, right, sizeof s_right);
@@ -123,25 +123,18 @@ void UI_TitleRight(const char *right, uint16_t color)
 	if (gUiStatus.call[0])
 		return;
 	ST7735S_FillRect(s_title_end, 0, (uint8_t)(UI_BAR_RIGHT_END + 2u - s_title_end), UI_BAR_H, COLOR_BAR);
-	room = (UI_BAR_RIGHT_END - s_title_end - 3u) / 6u;
-	if (!n || !room)
+	if (!right[0] || s_title_end + 3u >= UI_BAR_RIGHT_END)
 		return;
-	if (n > room)
-		n = room;
-	if (n > sizeof b - 1u)
-		n = sizeof b - 1u;
-	for (unsigned i = 0; i < n; i++)
-		b[i] = right[i];
-	b[n] = 0;
-	UI_PrintString(b, (uint8_t)(UI_BAR_RIGHT_END - 6u * n), 2, color, COLOR_BAR, 1);
+	w = UI_TextWidthT(right, 1);
+	if (w > (uint16_t)(UI_BAR_RIGHT_END - s_title_end - 3u))
+		return;
+	UI_PrintStringT(right, (uint8_t)(UI_BAR_RIGHT_END - w), 2, color, COLOR_BAR, 1);
 }
 
 void UI_TitleBar(const char *title, const char *right)
 {
-	unsigned n = text_len(title);
+	uint16_t w;
 
-	if (n > 14u)
-		n = 14u;
 	if (title != s_title)
 		keep(s_title, title, sizeof s_title);
 	if (right != s_right) {
@@ -149,15 +142,18 @@ void UI_TitleBar(const char *title, const char *right)
 		s_right_color = COLOR_DIM;
 	}
 	s_bar = true;
+	w = UI_TextWidthT(title, 1);
+	if (w > UI_BAR_RIGHT_END - 12u)
+		w = UI_BAR_RIGHT_END - 12u;
 	if (gUiStatus.call[0]) {
 		s_drawn = gUiStatus;
-		s_title_end = (uint8_t)(12u + 6u * n);
+		s_title_end = (uint8_t)(12u + w);
 		draw_call(&s_drawn, true);
 		return;
 	}
 	ST7735S_FillRect(0, 0, LCD_WIDTH, UI_BAR_H, COLOR_BAR);
-	UI_PrintString(s_title, 12, 2, COLOR_TEXT, COLOR_BAR, 1);
-	s_title_end = (uint8_t)(12u + 6u * n);
+	UI_PrintStringT(s_title, 12, 2, COLOR_TEXT, COLOR_BAR, 1);
+	s_title_end = (uint8_t)(12u + w);
 	if (s_title_end > UI_BAR_RIGHT_END)
 		s_title_end = UI_BAR_RIGHT_END;
 	if (s_right[0])
