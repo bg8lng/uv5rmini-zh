@@ -1,5 +1,14 @@
 # Open-UV5R-Mini
 
+> **非官方中文菜单版 / Unofficial Chinese menu build**  
+> 本仓库基于 **Open-UV5R-Mini v1.0.26**（NRF，stock V0.27），在源码层加入中文菜单、设置项、选项值、
+> ABOUT 页面、隐藏 SYSTEM 项及当前已安装 app 名称的中文翻译。实现说明、范围、截图和构建方法见
+> [docs/zh/README.md](docs/zh/README.md)。  
+> 上游项目：[MegaTheLEGEND/Open-UV5R-Mini](https://github.com/MegaTheLEGEND/Open-UV5R-Mini)。
+> 本仓库沿用上游许可证（MIT + Commons Clause + Credit condition，见 [LICENSE.md](LICENSE.md)）；
+> 中文字形来自 Noto Sans SC（SIL OFL 1.1，见 [LICENSES/OFL-NotoSansSC.txt](LICENSES/OFL-NotoSansSC.txt)）。
+> **本仓库不包含 Baofeng 原厂固件、`.ufw` 镜像或其他项目的 app 二进制。**
+
 Open-source firmware for the **Baofeng UV-5R Mini** (NRF kind, stock V0.27), written in C and built only with open
 tools. The idea is the same as the UV-K5's open firmware: a radio you can change yourself.
 
