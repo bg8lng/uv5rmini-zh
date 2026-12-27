@@ -13,15 +13,16 @@ shared; that credit is given in [README.md](README.md) and
 The Chinese menu localization changes in this repository were made by **BG8LNG** on 2026-12-26
 and are released under the same upstream license.
 
-The 11×11 bitmap glyphs in `src/ui/lang.c` were generated from **Noto Sans SC**:
+The 11×11 bitmap glyphs in `src/ui/lang.c` and `src/ui/gbkfont.c` were generated from **Noto Sans SC**:
 
 > Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
 >
 > Noto Sans SC is licensed under the SIL Open Font License, Version 1.1. The full text is in
 > [LICENSES/OFL-NotoSansSC.txt](LICENSES/OFL-NotoSansSC.txt).
 
-Only a 266-glyph raster subset is included; the font file itself is not redistributed.
-The generator is `tools/zh/gen_lang.py`.
+Only a raster subset is included (266 menu glyphs, 3760 GB2312 level-1 cells and one level-2
+character); the font file itself is not redistributed. The generators are `tools/zh/gen_lang.py`
+and `tools/zh/gen_gbk.py`.
 
 Third-party code (JieLi libraries, MM9PDY patches, etc.) keeps its own license; see
 [docs/THIRD-PARTY.md](docs/THIRD-PARTY.md). No Baofeng stock firmware, `.ufw` image, or other

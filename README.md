@@ -2,7 +2,7 @@
 
 > **非官方中文菜单版 / Unofficial Chinese menu build**  
 > 本仓库基于 **Open-UV5R-Mini v1.0.26**（NRF，stock V0.27），在源码层加入中文菜单、设置项、选项值、
-> ABOUT 页面、隐藏 SYSTEM 项及当前已安装 app 名称的中文翻译。实现说明、范围、截图和构建方法见
+> ABOUT 页面、隐藏 SYSTEM 项、当前已安装 app 名称，以及 GB2312/GBK 中文信道名显示。实现说明、范围、截图和构建方法见
 > [docs/zh/README.md](docs/zh/README.md)。  
 > 上游项目：[MegaTheLEGEND/Open-UV5R-Mini](https://github.com/MegaTheLEGEND/Open-UV5R-Mini)。
 > 本仓库沿用上游许可证（MIT + Commons Clause + Credit condition，见 [LICENSE.md](LICENSE.md)）；

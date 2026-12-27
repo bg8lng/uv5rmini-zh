@@ -2,7 +2,8 @@
 
 这是 [Open-UV5R-Mini](https://github.com/MegaTheLEGEND/Open-UV5R-Mini) v1.0.26 的**非官方中文菜单版**，
 在源码层把菜单、设置项、选项值、确认/错误提示、ABOUT 页面、隐藏 SYSTEM 项以及当前已安装 app 的名称
-汉化，并在项目自带的 **AC695N 模拟器**中验证。代码已在一台 **NRF、Hardware V1.0** 电台上实际刷入并运行。
+汉化，并加入 **GB2312/GBK 中文信道名显示**（主屏、CHANNELS app、CH NAME 菜单），在项目自带的
+**AC695N 模拟器**中验证。代码已在一台 **NRF、Hardware V1.0** 电台上实际刷入并运行。
 
 上游项目仍保留完整源码、历史和许可证；本仓库只在 v1.0.26 上增加汉化改动和相应文档。
 **本仓库不是官方项目，也不包含任何 Baofeng 原厂固件、`.ufw` 或第三方 app 二进制。**
@@ -18,6 +19,7 @@
   `增强频谱`、`信号表`、`信道`、`频率复制`、`分区`、`频率表`、`业余参考`、`计时器`、
   `蓝牙串口`、`蓝牙写频`、`蓝牙信息`、`主题`、`简易主屏`
 - BLUETOOTH 列表：`蓝牙`、`蓝牙串口`、`蓝牙写频`、`蓝牙信息`
+- 中文信道名：GB2312 一级字（3755 字）+ 当前额外 `缙` 等二级字；主屏大字、CHANNELS app、CH NAME 菜单
 - 确认/结果提示：`重置?`、`删除?`、`MENU 确认  EXIT 取消`、`设为主屏?`、`请在电台按 MENU`、
   应用加载/存储错误等
 - ABOUT：`关于 / 版本 / 构建 / 机型 / 救援 / 系统信息 / 任意键返回`，机型字符串
@@ -27,7 +29,8 @@
 
 - 主屏操作标签和状态栏（`VFO`、`DW`、`FM W H`、`SQ3`、`SAVED` 等）
 - 帮助页正文（长按 LAMP）、外部 app 内部界面、系统更新界面
-- 信道名/分区名中的 GBK 中文（本机 5 个信道名已改为 ASCII）
+- 中文信道名中超出字库的 GB2312 二级/GBK 扩展字符（字库外显示 `?`）；分区名等其它 GBK 文本未专门扩展
+- 电台内 CH NAME 的键编只接受 ASCII；中文名请用 CHIRP/CPS 修改（有中文名时 CH NAME 编辑会被拒绝）
 - 未安装的其他外部 app 名称
 - 没有中英切换，构建出来就是中文版
 
@@ -36,16 +39,25 @@
 | 文件 | 改动 |
 |---|---|
 | `src/ui/lang.c` / `lang.h` | 244 条英文→中文翻译，266 个 11×11 点阵字形；英文原字符串二分查找，字形按 Unicode code point 查找 |
-| `src/ui/helper.c` / `.h` | `UI_PrintString` 支持 UTF-8 和 CJK 字形；新增 `UI_PrintStringT`、`UI_TextWidth`、`UI_TextWidthT`、`UI_TextHasCjk` |
+| `src/ui/gbkfont.c` / `.h` | 3760 个 GB2312 一级字 cell（3755 字 + 5 个空位）+ 1 个二级字 `缙`，11×11、16 字节/字 |
+| `src/ui/helper.c` / `.h` | `UI_PrintString`/`UI_TextWidth` 自动识别菜单 UTF-8 和信道 GB2312/GBK；中文使用 11×11 点阵；`UI_PrintStringT`、`UI_TextHasCjk` |
 | `src/ui/screen_menu.c` | 行名、右侧文字、value、note 都过翻译表；按实际像素宽度居中；含中文的 value 保持 1× 并按像素宽度定位 |
 | `src/ui/status.c` | 标题栏标题和右侧文字过翻译表，按像素宽度给右侧文字留空间 |
 | `src/app/app.c` | 栏目计数 `项`、动态值（`已用`、`新`、`确定?`、`满电 8.2V`）、ABOUT 和 `SET AS HOME?` 用翻译绘制 |
-| `sources.mk` | 把 `src/ui/lang.c` 加入系统镜像 |
+| `src/store/channels.c` / `.h` | 信道名保留原始 GB2312/GBK 字节，不再把非 ASCII 字节替成 `?`；`Channel_t.name` 供 app 和系统显示 |
+| `src/ui/screen_main.c` | 主屏大字号信道名在检测到 GB2312/GBK 时用 11×11 字库绘制 |
+| `sources.mk` | 把 `src/ui/lang.c` 和 `src/ui/gbkfont.c` 加入系统镜像 |
 
 字形由 `tools/zh/gen_lang.py` 从 `NotoSansSC-VF.ttf` 在 11 px 下栅格化、裁剪并居中到 11×11。
 每个中文绘制宽度 12 px（右侧留 1 px），垂直方向比 6×8 ASCII 单元格向上 2 px，正好适配现有的
 11 px 行高、11 px 标题栏和 12 px 行距，不需要重新排版菜单。系统镜像增加约 12 KB，仍在
-`0x01E06000–0x01E52000` 的 304 KB 范围内。
+原系统范围内；加入 GB2312 一级字库后系统镜像约 296 KB，仍低于 304 KB 上限。
+
+`UI_PrintString` 的自动识别规则：全部字符都是 ASCII 时按 ASCII；非 ASCII 且是合法 UTF-8、并且每个非 ASCII
+字符都在 266 字菜单字库中时按 UTF-8（菜单译文）；否则按 GBK 逐双字节查 `gbkfont.c`。这样既能让菜单保持
+UTF-8，也能让原有的 CHIRP/原厂写入的 GB2312 信道名在系统菜单、主屏和调用 `UI_PrintString` 的 app 中显示。
+GBK 字库目前覆盖 GB2312 一级字和 `缙`；更罕见的二级/扩展字符会显示 `?`，需要时在 `gen_gbk.py` 的
+`EXTRA` 中加入并重新生成。
 
 ## 构建
 
@@ -74,6 +86,7 @@ make ufw TOOLCHAIN=/path/to/pi32v2-llvm/bin ENABLE_SWAP_PTT=1 -j4
 ```bash
 # 字体文件不随仓库分发；可从 Noto Sans SC 官方仓库取得
 python3 tools/zh/gen_lang.py /path/to/NotoSansSC-VF.ttf
+python3 tools/zh/gen_gbk.py  /path/to/NotoSansSC-VF.ttf
 ```
 
 脚本默认读取 `$NOTO_SANS_SC` 或 `third_party/NotoSansSC-VF.ttf`。
@@ -83,17 +96,23 @@ python3 tools/zh/gen_lang.py /path/to/NotoSansSC-VF.ttf
 - **模拟器**：`emu/boot_chain.py --serve --lcd`，CPU 由 `pi32v2-isa` 模拟；使用 `ui_sim.Emu` 驱动，
   构造了含 13 个已装 app 的 2 MB 外部 Flash 镜像，逐页验证了 20 个屏幕：
   一级菜单、信道（两屏）、扫描、发射、应用（三屏）、蓝牙、系统（三屏）、关于、隐藏 SYSTEM、主屏。
+- **中文信道名**：用原机备份中 5 个中文信道名（蜂鸟南山U段、蜂鸟歌乐山、蜂鸟缙云山、蜂鸟缙云山V、协会V）
+  构造外部 Flash，在模拟器中确认了主屏大字、CHANNELS app 和 CH NAME 菜单都能显示；含二级字 `缙`
+  的信道 4 也显示正常（截图 21–24）。
 - **实机**：2026-12-26 在作者的一台 NRF Hardware V1.0 电台上通过 Open-UV5R-Mini 更新模式
   （关机后按住 PTT-A + = 开机）刷入，刷写约 7 分 09 秒，100% 完成；重启后 `!ping` 返回
   `v1.0.26-zh-cbcbdbf`。
 - 刷入后 13 个外部 app 仍保留（shelf `free=D5`，213/255），CHIRP 回读确认频道区
   `0x0000–0x7FFF` 未变；只有当前 VFO、A/B 侧选择和工作模式的 9 个字节变化。
+- 2026-12-27 另刷入带 GB2312 字库的信道名版，并在刷入后把原来 5 个中文信道名写回；验证结果见下。
 - 这些结果只证明这一台机器和这次构建；别的电台、别的硬件批次和环境仍需自行验证。
 
 截图都在 [screenshots/](screenshots/)；下面是一级菜单和应用列表：
 
 ![一级菜单](screenshots/01_top.png)
 ![应用列表](screenshots/09_apps_page1.png)
+![主屏中文信道](screenshots/21_channel_main_ch1.png)
+![CHANNELS app 中文信道](screenshots/24_channels_app.png)
 
 ## 许可证与署名
 
@@ -108,17 +127,19 @@ python3 tools/zh/gen_lang.py /path/to/NotoSansSC-VF.ttf
 中文字形来自 **Noto Sans SC**：
 Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'；
 SIL Open Font License 1.1，全文见 [LICENSES/OFL-NotoSansSC.txt](../../LICENSES/OFL-NotoSansSC.txt)。
-本仓库只包含 266 个 11×11 光栅字形，不包含字体文件本身。
+本仓库包含 266 个菜单字形、3760 个 GB2312 一级字 cell 和 1 个二级字 `缙` 的 11×11 光栅字形，
+不包含字体文件本身。
 
 第三方 JieLi 库保持其 Apache-2.0 许可证；详见 [docs/THIRD-PARTY.md](../THIRD-PARTY.md)。
 本仓库不提交 Baofeng 原厂固件或其衍生文件。
 
 ## English summary
 
-Unofficial Chinese menu localization for Open-UV5R-Mini v1.0.26 (NRF). The menu, settings,
-option values, About page, hidden System items and the names of the built-in/installed apps are
-translated at source level using a 244-entry table and a 266-glyph 11×11 bitmap subset generated
-from Noto Sans SC. Verified in the project's emulator and on one NRF V1.0 radio. The main-screen
-labels, help text, app interiors and update screens remain English. No Baofeng stock firmware,
-`.ufw`, or third-party app binaries are included. Licensed under the upstream MIT + Commons Clause
-+ credit condition; Noto Sans SC glyphs are under SIL OFL 1.1.
+Unofficial Chinese menu and channel-name localization for Open-UV5R-Mini v1.0.26 (NRF). The menu,
+settings, option values, About page, hidden System items, built-in/installed app names and
+GB2312/GBK channel names are rendered at source level using a 244-entry translation table and
+11×11 bitmap glyph sets generated from Noto Sans SC (266 menu glyphs, 3760 GB2312 level-1 cells
+plus the level-2 character 缙). Verified in the project's emulator and on one NRF V1.0 radio.
+The main-screen labels, help text, app interiors and update screens remain English. No Baofeng
+stock firmware, `.ufw`, or third-party app binaries are included. Licensed under the upstream MIT
++ Commons Clause + credit condition; Noto Sans SC glyphs are under SIL OFL 1.1.
