@@ -565,8 +565,8 @@ app. EXIT in that app goes back to the radio, not to the sender. A message is re
 `SYS_FEATURE_MEMORY` (`MemoryFeature_t`, `app/memory.h`). `web/examples/memory.c` shows it. Read channels with
 `CHANNEL_Load` and `CHANNEL_Next`.
 
-- `Channel_t.name` is the 12-byte field as the radio stores it: ASCII or GB2312/GBK (CHIRP and the stock CPS
-  write Chinese names as two-byte GB2312). The Chinese build's `UI_PrintString` and `UI_TextWidth` detect and draw
+- `Channel_t.name` is the 12-byte field as the radio stores it: ASCII or GB2312/GBK (the stock CPS writes
+  Chinese names as two-byte GB2312; CHIRP stores the same 12-byte field). The Chinese build's `UI_PrintString` and `UI_TextWidth` detect and draw
   both, and a GBK character occupies two bytes, so `strlen(name) * 6` remains the same pixel width as the text.
   Apps that compare or copy the name should keep it byte-for-byte; the radio's on-device CH NAME editor only types
   ASCII.

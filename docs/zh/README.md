@@ -31,7 +31,7 @@
 - 主屏操作标签和状态栏（`VFO`、`DW`、`FM W H`、`SQ3`、`SAVED` 等）
 - 帮助页正文（长按 LAMP）、外部 app 内部界面、系统更新界面
 - 中文信道名中超出字库的 GB2312 二级/GBK 扩展字符（字库外显示 `?`）；分区名等其它 GBK 文本未专门扩展
-- 电台内 CH NAME 的键编只接受 ASCII；中文名请用 CHIRP/CPS 修改（有中文名时 CH NAME 编辑会被拒绝）
+- 电台内 CH NAME 的键编只接受 ASCII；中文名请用原厂 CPS（或直接写入 12 字节 GB2312/GBK 名字字段）修改（有中文名时 CH NAME 编辑会被拒绝）
 - 未安装的其他外部 app 名称
 - 没有中英切换，构建出来就是中文版
 
@@ -56,7 +56,7 @@
 
 `UI_PrintString` 的自动识别规则：全部字符都是 ASCII 时按 ASCII；非 ASCII 且是合法 UTF-8、并且每个非 ASCII
 字符都在 266 字菜单字库中时按 UTF-8（菜单译文）；否则按 GBK 逐双字节查 `gbkfont.c`。这样既能让菜单保持
-UTF-8，也能让原有的 CHIRP/原厂写入的 GB2312 信道名在系统菜单、主屏和调用 `UI_PrintString` 的 app 中显示。
+UTF-8，也能让原有的原厂 CPS/原机数据中的 GB2312 信道名在系统菜单、主屏和调用 `UI_PrintString` 的 app 中显示。
 GBK 字库目前覆盖 GB2312 一级字和 `缙`；更罕见的二级/扩展字符会显示 `?`，需要时在 `gen_gbk.py` 的
 `EXTRA` 中加入并重新生成。
 
