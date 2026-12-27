@@ -7,6 +7,7 @@
 #if !CORE_BUILD
 #include "ui/userfont.h"          /* the system font: the core image has the built-in one only */
 #include "ui/lang.h"              /* menu translation table and the CJK bitmap font */
+#include "ui/gbkfont.h"           /* GB2312 level-1 glyphs for channel names */
 #endif
 #include "app/monitor.h"
 
@@ -111,12 +112,117 @@ static void draw_cjk(uint32_t cp, uint8_t x, uint8_t y, uint16_t fg, uint16_t bg
 	}
 	ST7735S_End();
 }
+
+static bool text_has_high(const char *s)
+{
+	for (; *s; s++)
+		if ((uint8_t)*s >= 0x80u)
+			return true;
+	return false;
+}
+
+/* True when every non-ASCII code point is one of the menu glyphs. A menu string is UTF-8 and uses that font; a raw
+ * GB2312 channel name is either not valid UTF-8 at all or decodes to code points outside it. */
+static bool utf8_uses_lang(const char *s)
+{
+	const char *p = s;
+	bool any = false;
+
+	while (*p) {
+		uint32_t cp = utf8_next(&p);
+
+		if (cp == 0xFFFDu)
+			return false;
+		if (cp >= 0x80u) {
+			if (!LANG_CjkGlyph(cp))
+				return false;
+			any = true;
+		}
+	}
+	return any;
+}
+
+static bool text_is_gbk(const char *s)
+{
+	return text_has_high(s) && !utf8_uses_lang(s);
+}
+
+/* 11 x 11 glyph from src/ui/gbkfont.c. It is packed row-major in 16 bytes: bit (row * 11 + col). */
+static void draw_gbk_glyph(const uint8_t *g, uint8_t x, uint8_t y, uint16_t fg, uint16_t bg, uint8_t scale)
+{
+	int yy = (int)y - 2 * (int)scale;
+
+	if (yy < 0)
+		yy = 0;
+	if ((unsigned)x + (unsigned)GBK_FONT_W * scale > LCD_WIDTH
+	    || (unsigned)yy + (unsigned)GBK_FONT_H * scale > LCD_HEIGHT)
+		return;
+	ST7735S_SetWindow(x, (uint8_t)yy, GBK_FONT_W * scale, GBK_FONT_H * scale);
+	for (uint8_t row = 0; row < GBK_FONT_H * scale; row++) {
+		for (uint8_t col = 0; col < GBK_FONT_W * scale; col++) {
+			int n = (int)(row / scale) * 11 + (int)(col / scale);
+			int on = (g[n >> 3] >> (n & 7)) & 1;
+			ST7735S_PushPixel(on ? fg : bg);
+		}
+	}
+	ST7735S_End();
+}
+
+static uint16_t gbk_width(const char *str, uint8_t scale)
+{
+	unsigned w = 0;
+
+	while (*str) {
+		if ((uint8_t)*str < 0x80u) {
+			w += 6u * scale;
+			str++;
+		} else {
+			uint16_t code = (uint16_t)((uint8_t)str[0] << 8);
+			bool two = str[1] != 0;
+
+			if (two)
+				code |= (uint8_t)str[1];
+			(void)code;
+			w += (two ? 12u : 6u) * scale;
+			str += two ? 2 : 1;
+		}
+	}
+	return (uint16_t)(w > 0xFFFFu ? 0xFFFFu : w);
+}
 #endif
 
 uint8_t UI_PrintString(const char *str, uint8_t x, uint8_t y, uint16_t fg, uint16_t bg, uint8_t scale)
 {
 	while (*str) {
 #if !CORE_BUILD
+		if (text_is_gbk(str)) {
+			while (*str) {
+				if ((uint8_t)*str < 0x80u) {
+					if ((unsigned)x + 6u * scale > LCD_WIDTH)
+						break;
+					draw_char(*str++, x, y, fg, bg, scale);
+					x += (uint8_t)(6u * scale);
+					continue;
+				}
+				uint8_t lo = (uint8_t)str[1];
+				const uint8_t *g = lo ? GBK_Glyph((uint16_t)((uint8_t)str[0] << 8 | lo)) : 0;
+
+				if (g) {
+					if ((unsigned)x + (unsigned)GBK_FONT_W * scale > LCD_WIDTH)
+						break;
+					draw_gbk_glyph(g, x, y, fg, bg, scale);
+					x += (uint8_t)(GBK_FONT_ADV * scale);
+					str += 2;
+				} else {
+					if ((unsigned)x + 6u * scale > LCD_WIDTH)
+						break;
+					draw_char('?', x, y, fg, bg, scale);
+					x += (uint8_t)(12u * scale);
+					str += lo ? 2 : 1;
+				}
+			}
+			return x;
+		}
 		const char *p = str;
 		uint32_t cp = utf8_next(&p);
 
@@ -166,6 +272,8 @@ uint16_t UI_TextWidth(const char *str, uint8_t scale)
 
 	while (*str) {
 #if !CORE_BUILD
+		if (text_is_gbk(str))
+			return gbk_width(str, scale);
 		const char *p = str;
 		uint32_t cp = utf8_next(&p);
 
@@ -193,19 +301,14 @@ uint16_t UI_TextWidthT(const char *str, uint8_t scale)
 
 bool UI_TextHasCjk(const char *str)
 {
-	while (*str) {
 #if !CORE_BUILD
-		const char *p = str;
-		uint32_t cp = utf8_next(&p);
-
-		if (cp >= 0x80u)
-			return true;
-		str = p;
+	return text_has_high(str);
 #else
+	while (*str) {
 		str++;
-#endif
 	}
 	return false;
+#endif
 }
 
 void UI_DrawIcon(const Icon_t *icon, uint8_t x, uint8_t y, uint16_t fg, uint16_t bg)
@@ -226,8 +329,23 @@ uint8_t UI_PrintPadded(const char *str, uint8_t x, uint8_t y, uint16_t fg, uint1
 	char p[22];
 	uint8_t i = 0;
 
+#if !CORE_BUILD
+	for (; i < width && i < sizeof p - 1 && str[i];) {
+		if ((uint8_t)str[i] >= 0x80u) {
+			if (i + 2u > width || !str[i + 1])
+				break;
+			p[i] = str[i];
+			p[i + 1] = str[i + 1];
+			i = (uint8_t)(i + 2u);
+		} else {
+			p[i] = str[i];
+			i++;
+		}
+	}
+#else
 	for (; i < width && i < sizeof p - 1 && str[i]; i++)
 		p[i] = str[i];
+#endif
 	for (; i < width && i < sizeof p - 1; i++)
 		p[i] = ' ';
 	p[i] = 0;

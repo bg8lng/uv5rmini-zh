@@ -348,42 +348,48 @@ static void draw_side(const UiMain_t *v, uint8_t n, bool full)
 			ST7735S_FillRect(0, (uint8_t)(y + big), LCD_WIDTH, 14, COLOR_BG);
 		if (s->rx_only)
 			draw_no_tx((uint8_t)(y + big + 1));   /* the middle of the 14-pixel line */
-		unsigned len = length(t);
-		if (!full && s->big[0] && UFONT_Ready() && len * UFONT_Width() > LCD_WIDTH - bx - 2u)
-			ST7735S_FillRect(bx, (uint8_t)(y + big), (uint8_t)(LCD_WIDTH - bx), 14, COLOR_BG);   /* a wide font name before */
-		if (s->big[0] && UFONT_Ready() && len * UFONT_Width() <= LCD_WIDTH - bx - 2u) {
-			/* a channel's name in its installed font: the whole 14-pixel line from bx, so a longer name from
-			 * before leaves nothing of itself */
+		if (UI_TextHasCjk(t)) {
+			/* a GB2312/GBK channel name: 11x11 glyphs, one row high, from the left of the big line */
 			ST7735S_FillRect(bx, (uint8_t)(y + big), (uint8_t)(LCD_WIDTH - bx), 14, COLOR_BG);
-			UFONT_Print(t, bx, (uint8_t)(y + big + (14u - UFONT_Height()) / 2u), freq_color(s, active), COLOR_BG,
-			            (uint8_t)len);
-		} else if (len <= 9) {                  /* large, 9 characters */
-			char p[10];
-			unsigned i = 0;
-			for (; i < 9 && t[i]; i++)
-				p[i] = t[i];
-			for (; i < 9; i++)
-				p[i] = ' ';
-			p[9] = 0;
-			UI_PrintString(p, bx, (uint8_t)(y + big), freq_color(s, active), COLOR_BG, 2);
+			UI_PrintString(t, bx, (uint8_t)(y + big + 2), freq_color(s, active), COLOR_BG, 1);
 		} else {
-			/* too long for large: two lines of small text, split at the space nearest the middle (dropped), or
-			 * half way through a name with no space */
-			char l1[13], l2[13];
-			unsigned cut = (len + 1) / 2, skip = 0, i;
-			for (unsigned d = 0; d <= len / 2; d++) {
-				if (cut >= d && cut - d > 0 && t[cut - d] == ' ') { cut -= d; skip = 1; break; }
-				if (cut + d < len && t[cut + d] == ' ') { cut += d; skip = 1; break; }
+			unsigned len = length(t);
+			if (!full && s->big[0] && UFONT_Ready() && len * UFONT_Width() > LCD_WIDTH - bx - 2u)
+				ST7735S_FillRect(bx, (uint8_t)(y + big), (uint8_t)(LCD_WIDTH - bx), 14, COLOR_BG);   /* a wide font name before */
+			if (s->big[0] && UFONT_Ready() && len * UFONT_Width() <= LCD_WIDTH - bx - 2u) {
+				/* a channel's name in its installed font: the whole 14-pixel line from bx, so a longer name from
+				 * before leaves nothing of itself */
+				ST7735S_FillRect(bx, (uint8_t)(y + big), (uint8_t)(LCD_WIDTH - bx), 14, COLOR_BG);
+				UFONT_Print(t, bx, (uint8_t)(y + big + (14u - UFONT_Height()) / 2u), freq_color(s, active), COLOR_BG,
+				            (uint8_t)len);
+			} else if (len <= 9) {                  /* large, 9 characters */
+				char p[10];
+				unsigned i = 0;
+				for (; i < 9 && t[i]; i++)
+					p[i] = t[i];
+				for (; i < 9; i++)
+					p[i] = ' ';
+				p[9] = 0;
+				UI_PrintString(p, bx, (uint8_t)(y + big), freq_color(s, active), COLOR_BG, 2);
+			} else {
+				/* too long for large: two lines of small text, split at the space nearest the middle (dropped), or
+				 * half way through a name with no space */
+				char l1[13], l2[13];
+				unsigned cut = (len + 1) / 2, skip = 0, i;
+				for (unsigned d = 0; d <= len / 2; d++) {
+					if (cut >= d && cut - d > 0 && t[cut - d] == ' ') { cut -= d; skip = 1; break; }
+					if (cut + d < len && t[cut + d] == ' ') { cut += d; skip = 1; break; }
+				}
+				for (i = 0; i < cut && i < 12; i++)
+					l1[i] = t[i];
+				l1[i] = 0;
+				for (i = 0; cut + skip + i < len && i < 12; i++)
+					l2[i] = t[cut + skip + i];
+				l2[i] = 0;
+				ST7735S_FillRect(bx, (uint8_t)(y + big), 108, 14, COLOR_BG);
+				UI_PrintString(l1, bx, (uint8_t)(y + big), freq_color(s, active), COLOR_BG, 1);
+				UI_PrintString(l2, bx, (uint8_t)(y + big + 8), freq_color(s, active), COLOR_BG, 1);
 			}
-			for (i = 0; i < cut && i < 12; i++)
-				l1[i] = t[i];
-			l1[i] = 0;
-			for (i = 0; cut + skip + i < len && i < 12; i++)
-				l2[i] = t[cut + skip + i];
-			l2[i] = 0;
-			ST7735S_FillRect(bx, (uint8_t)(y + big), 108, 14, COLOR_BG);
-			UI_PrintString(l1, bx, (uint8_t)(y + big), freq_color(s, active), COLOR_BG, 1);
-			UI_PrintString(l2, bx, (uint8_t)(y + big + 8), freq_color(s, active), COLOR_BG, 1);
 		}
 	}
 	if (full || active != was || s->am != o->am || s->narrow != o->narrow || s->wfm != o->wfm || s->high_power != o->high_power

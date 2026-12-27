@@ -10,7 +10,7 @@
  *   16-19 ours (CHIRP and stock leave them as they are): 16 the app mode's id (0 none), 17 bits 0-1 modulation
  *     (Modulation_t), 2-3 which of the app's modes (map.h ModHead_t modes), 4-7 step, 18 squelch, 19 = 0x5A ^ (16 + 17 + 18). Without that check byte (00 or FF from stock or
  *     CHIRP) the channel has none of them: AUTO, no mode, the side's step and squelch.
- *   20-31 name, ASCII, ends at 0x00 or 0xFF
+ *   20-31 name, 12 bytes: ASCII or GB2312/GBK (as CHIRP's UV-17Pro driver and the stock CPS write it), ends at 0x00 or 0xFF
  *   empty: first byte 0xFF
  */
 #ifndef APP_CHANNELS_H

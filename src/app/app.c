@@ -3484,6 +3484,16 @@ static void menu_enter(void)
 			return;
 		}
 		if (!s_menu_edit) {                  /* start: typing after the name as it is (ui/textentry.h) */
+			if (s_menu_sel == M_CHNAME) {    /* the keypad is ASCII; a GB2312 name is edited in CHIRP/CPS */
+				bool high = false;
+				for (const char *p = s_ch_name; *p; p++)
+					if ((uint8_t)*p >= 0x80)
+						high = true;
+				if (high) {
+					RADIO_Beep(400, 120);
+					return;
+				}
+			}
 			const char *was = s_menu_sel == M_NAME ? gRadioName : s_ch_name;
 			int k = 0;
 			for (; k < 12 && was[k]; k++)
