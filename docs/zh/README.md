@@ -6,6 +6,10 @@
 **AC695N 模拟器**中验证。代码已在一台 **NRF、Hardware V1.0** 电台上实际刷入并运行。
 当前功能提交/tag：`v1.0.26-zh-gbk`（包含前面的中文菜单、GB2312 信道名字库和文档）。
 
+**预编译 app 镜像：** 见 [Releases](https://github.com/bg8lng/uv5rmini-zh/releases)。发布的是 `.bin`
+（`firmware.bin`），不是可直接刷写的 `.ufw`；请用你自己的 NRF stock 文件按
+[docs/BUILDING.md](../BUILDING.md) 打包成 UFW 后再刷入。
+
 上游项目仍保留完整源码、历史和许可证；本仓库只在 v1.0.26 上增加汉化改动和相应文档。
 **本仓库不是官方项目，也不包含任何 Baofeng 原厂固件、`.ufw` 或第三方 app 二进制。**
 

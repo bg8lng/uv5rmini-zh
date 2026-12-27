@@ -133,6 +133,7 @@ jobs:
           https://github.com/bg8lng/uv5rmini-zh
           EOF
           gh release view "$TAG" > /dev/null 2>&1 && { echo "release $TAG already exists"; exit 1; }
+          rm dist/table.md
           gh release create "$TAG" --latest \
             --title "宝锋 UV-5R Mini 中文版 $TAG" \
             --notes-file notes.md dist/*

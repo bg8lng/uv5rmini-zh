@@ -8,6 +8,10 @@
 > 本仓库沿用上游许可证（MIT + Commons Clause + Credit condition，见 [LICENSE.md](LICENSE.md)）；
 > 中文字形来自 Noto Sans SC（SIL OFL 1.1，见 [LICENSES/OFL-NotoSansSC.txt](LICENSES/OFL-NotoSansSC.txt)）。
 > **本仓库不包含 Baofeng 原厂固件、`.ufw` 镜像或其他项目的 app 二进制。**
+>
+> **预编译版本：** 见 [Releases](https://github.com/bg8lng/uv5rmini-zh/releases)。发布的是 `.bin` app 镜像，
+> 不是可直接刷写的 `.ufw`；请用你自己的 stock 文件按 [docs/BUILDING.md](docs/BUILDING.md) 打包。
+> 下面链接的上游 Web Flasher 构建的是上游原版固件，不包含本仓库的中文修改。
 
 Open-source firmware for the **Baofeng UV-5R Mini** (NRF kind, stock V0.27), written in C and built only with open
 tools. The idea is the same as the UV-K5's open firmware: a radio you can change yourself.
