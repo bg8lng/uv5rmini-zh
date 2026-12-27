@@ -1,0 +1,138 @@
+name: Chinese Release
+
+# Build the localized app images for a release tag and attach them to a GitHub
+# release.  These are firmware.bin images, NOT .ufw files: a .ufw would contain
+# Baofeng's stock loader/data, which this repository never distributes.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to build (e.g. v1.0.26-zh-gbk)'
+        required: true
+        default: 'v1.0.26-zh-gbk'
+
+permissions:
+  contents: write
+
+env:
+  LLVM_TAG: pi32v2-23.1.6-2
+  LLVM_SHA256: b9aa6878a3e9863d54f7dea96ec5dd2e4f438b02a1503f7b042fa601bb5e4c22
+  JIELI_SDK_COMMIT: fdc018de81629e21e594d677cf05f87d288be0f0
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.inputs.tag }}
+
+      - name: pi32v2-llvm
+        run: |
+          curl -sSL -o llvm.tar.xz https://github.com/jvitkauskas/pi32v2-llvm/releases/download/$LLVM_TAG/pi32v2-llvm-${LLVM_TAG#pi32v2-}-linux-x64.tar.xz
+          echo "$LLVM_SHA256  llvm.tar.xz" | sha256sum -c -
+          mkdir -p ~/llvm && tar xJf llvm.tar.xz -C ~/llvm --strip-components=1
+
+      - name: JieLi's libraries (Apache-2.0)
+        run: |
+          git init -q ~/jieli && cd ~/jieli
+          git remote add origin https://github.com/Jieli-Tech/fw-AC63_BT_SDK.git
+          git sparse-checkout set cpu/br23/liba
+          git fetch -q --depth 1 origin $JIELI_SDK_COMMIT && git checkout -q FETCH_HEAD
+          cd $GITHUB_WORKSPACE && sh tools/sdk/fm_libs.sh ~/jieli
+
+      - name: Build localized firmware variants
+        run: |
+          TAG="${{ github.event.inputs.tag }}"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          V=$(sed -n 's/.*FW_VERSION "\(.*\)".*/\1/p' src/app/version.h)
+          case "$TAG" in
+            "v$V"|"v$V"-*) ;;
+            *) echo "FW_VERSION $V does not match $TAG"; exit 1 ;;
+          esac
+          mkdir -p dist
+          build() {
+            name=$1; shift
+            make clean > /dev/null
+            make -j4 TOOLCHAIN=$HOME/llvm/bin FW_BUILD=$TAG "$@"
+            cp build/fw/firmware.bin "dist/open-uv5r-mini-$TAG-$name.bin"
+            echo "| \`open-uv5r-mini-$TAG-$name.bin\` | $(stat -c %s build/fw/firmware.bin) | ${*:-defaults of features.mk} |" >> dist/table.md
+          }
+          build full
+          build full-swap-ptt ENABLE_SWAP_PTT=1
+          build no-bluetooth ENABLE_BT_LE=0
+          build no-transmit ENABLE_TX=0
+          build minimal ENABLE_APP_FM=0 ENABLE_BT_LE=0
+          cp build/sdk/LICENSE.jieli dist/
+          cp LICENSE.md NOTICE.md dist/
+          cp LICENSES/OFL-NotoSansSC.txt dist/
+          (cd dist && sha256sum *.bin > SHA256SUMS)
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ github.event.inputs.tag }}"
+          cat > notes.md <<'EOF'
+          # 宝锋 UV-5R Mini 中文版
+
+          这是 Open-UV5R-Mini v1.0.26 的中文菜单 + GB2312/GBK 中文信道名构建。
+          包含：菜单、设置项、选项值、ABOUT、隐藏 SYSTEM 项、内置和当前安装 app 名称，以及主屏/CHANNELS app 的中文信道名。
+
+          ## 重要：这些是 app 镜像，不是 UFW
+
+          下面的 `.bin` 是 `firmware.bin`（应用镜像），**不能直接拿去刷机**。上游发布也采用同样的方式：
+          `.ufw` 必须包含用户自己电台的 Baofeng stock 文件，不能在这个仓库里分发。
+
+          ## 变体
+
+          - `full`：默认功能，适合使用标准 PTT 布局的 NRF V0.27 电台。
+          - `full-swap-ptt`：与 `full` 相同，但打开 `ENABLE_SWAP_PTT=1`；作者这台 NRF Hardware V1.0 使用此变体（PTT-A/B 互换的机器）。
+          - `no-bluetooth` / `no-transmit` / `minimal`：与上游 release 对应的裁剪版本。
+
+          ## 怎么生成可刷的 UFW
+
+          按上游 `docs/BUILDING.md` 准备 **你自己** 的 NRF stock 文件，生成 `build/stock-flashable-reference.ufw`，然后选择上面对应的 `.bin`：
+
+          ```bash
+          python3 tools/mkufw.py \
+            --base build/stock-flashable-reference.ufw \
+            --app open-uv5r-mini-v1.0.26-zh-gbk-full-swap-ptt.bin \
+            -o open-uv5r-mini-zh.ufw
+          ```
+
+          或者克隆仓库后用自己的 stock 运行 `make ufw`。不要直接刷 `.bin`。
+
+          ## 中文信道名
+
+          中文信道名保存在 12 字节名字段里（原厂 CPS 写入 GB2312/GBK）。本固件覆盖 GB2312 一级字，并补了
+          “缙”等少量二级字；其他罕见字会显示为 `?`。电台内的 CH NAME 菜单只支持 ASCII，写中文名请用原厂 CPS
+          或直接写 12 字节名字字段。
+
+          ## 兼容与风险
+
+          - NRF、stock V0.27 目标；不包含 NRFB，也不包含 Hardware V1.0 + stock V0.26 的 `nrfhw10` 布局（请用上游对应构建）。
+          - 作者只在一台 NRF Hardware V1.0 电台上验证过（`full-swap-ptt`）；其他硬件批次和配置请自行验证。
+          - 刷机有风险：请先备份，并确认有恢复手段。上游也提示：没有构建被证明对所有电台都安全。
+          - 电台主屏的状态标签、帮助页、外部 app 内部界面和系统更新界面仍为英文。
+
+          ## 文件
+          | 文件 | 字节 | 构建开关 |
+          | --- | --- | --- |
+          EOF
+          cat dist/table.md >> notes.md
+          cat >> notes.md <<'EOF'
+
+          `SHA256SUMS` 列出各个 `.bin` 的校验值。FM 和 Bluetooth 部分包含 JieLi 的 Apache-2.0 库，
+          发布中附有 `LICENSE.jieli`；Open-UV5R-Mini 上游的 MIT + Commons Clause + Credit condition 和本汉化的
+          Noto Sans SC（SIL OFL 1.1）许可文件也在发布附件中。源码、字库生成器和完整说明见：
+          https://github.com/bg8lng/uv5rmini-zh
+          EOF
+          gh release view "$TAG" > /dev/null 2>&1 && { echo "release $TAG already exists"; exit 1; }
+          gh release create "$TAG" --latest \
+            --title "宝锋 UV-5R Mini 中文版 $TAG" \
+            --notes-file notes.md dist/*
